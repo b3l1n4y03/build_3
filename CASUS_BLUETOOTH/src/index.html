@@ -1,0 +1,144 @@
+<!--
+  Rui Santos
+  Complete project details at https://RandomNerdTutorials.com/esp32-web-bluetooth/
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files.
+  The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+-->
+
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>ESP32 Web BLE App - PIR & Servo Control</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" type="image/png" href="favicon.ico">
+    <link rel="stylesheet" type="text/css" href="style.css">
+    <meta charset="UTF-8">
+</head>
+
+<body>
+    <div class="topnav">
+        <h1>ESP32 Web BLE Application - PIR & Servo Control</h1>
+    </div>
+    <div class="content">
+        <div class="card-grid">
+            <!-- BLE Connect/Disconnect -->
+            <div class="card">
+                <p>
+                    <button id="connectBleButton" class="connectButton"> Connect to BLE Device</button>
+                    <button id="disconnectBleButton" class="disconnectButton"> Disconnect BLE Device</button>
+                </p>
+                <p class="gray-label">BLE state: <strong><span id="bleState"
+                            style="color:#d13a30;">Disconnected</span></strong></p>
+            </div>
+            <!-- Servo Motor Control -->
+            <div class="card">
+                <h2>Control Servo Motor</h2>
+                <button id="activateMotor" class="onButton">Activate Motor</button>
+                <button id="deactivateMotor" class="offButton">Deactivate Motor</button>
+                <p class="gray-label">Last command: <span id="motorCommand">None</span></p>
+            </div>
+        </div>
+    </div>
+    <div class="footer">
+        <p><a href="https://randomnerdtutorials.com/">Created by RandomNerdTutorials.com</a></p>
+    </div>
+</body>
+
+<script>
+    const connectButton = document.getElementById('connectBleButton');
+    const disconnectButton = document.getElementById('disconnectBleButton');
+    const activateMotorButton = document.getElementById('activateMotor');
+    const deactivateMotorButton = document.getElementById('deactivateMotor');
+    const bleStateContainer = document.getElementById('bleState');
+    const motorCommandContainer = document.getElementById('motorCommand');
+
+    var deviceName = 'BonyESP32';
+    var bleService = 'aa6bce92-3c8d-4b40-9e19-1825d7aa47a3';
+    var motorCharacteristic = '0edcfc6b-b1c0-4001-b83c-2f797ccb5c5a';
+
+    var bleServer, bleServiceFound, motorCharacteristicFound;
+
+    connectButton.addEventListener('click', () => {
+        if (isWebBluetoothEnabled()) {
+            console.log('Connecting to device...');
+            connectToDevice();
+        }
+    });
+
+    disconnectButton.addEventListener('click', disconnectDevice);
+
+    activateMotorButton.addEventListener('click', () => {
+        console.log('Activate Motor Button Clicked');
+        writeOnCharacteristic(1);
+    });
+
+    deactivateMotorButton.addEventListener('click', () => {
+        console.log('Deactivate Motor Button Clicked');
+        writeOnCharacteristic(0);
+    });
+
+    function isWebBluetoothEnabled() {
+        if (!navigator.bluetooth) {
+            bleStateContainer.innerHTML = "Web Bluetooth API is not available!";
+            console.log('Web Bluetooth API is not available!');
+            return false;
+        }
+        console.log('Web Bluetooth API is available');
+        return true;
+    }
+
+    function connectToDevice() {
+        navigator.bluetooth.requestDevice({
+            filters: [{ name: deviceName }],
+            optionalServices: [bleService]
+        })
+            .then(device => {
+                console.log('Device selected:', device.name);
+                return device.gatt.connect();
+            })
+            .then(server => {
+                bleServer = server;
+                console.log('Connected to GATT Server');
+                return bleServer.getPrimaryService(bleService);
+            })
+            .then(service => {
+                bleServiceFound = service;
+                console.log('Service discovered:', service.uuid);
+                return service.getCharacteristic(motorCharacteristic);
+            })
+            .then(characteristic => {
+                motorCharacteristicFound = characteristic;
+                console.log('Characteristic discovered:', motorCharacteristic);
+                bleStateContainer.innerHTML = 'Connected';
+            })
+            .catch(error => {
+                console.error('Error during connection: ', error);
+            });
+    }
+
+    function writeOnCharacteristic(value) {
+        if (motorCharacteristicFound) {
+            const data = new Uint8Array([value]);
+            motorCharacteristicFound.writeValue(data)
+                .then(() => {
+                    console.log('Motor command sent: ', value);
+                    motorCommandContainer.innerHTML = value == 1 ? "Activate Motor" : "Deactivate Motor";
+                })
+                .catch(error => console.error('Error writing to motor characteristic: ', error));
+        } else {
+            console.error('Characteristic not found, cannot send command.');
+        }
+    }
+
+    function disconnectDevice() {
+        if (bleServer) {
+            console.log('Disconnecting from device...');
+            bleServer.disconnect();
+            bleStateContainer.innerHTML = 'Disconnected';
+        }
+    }
+</script>
+
+</html>
